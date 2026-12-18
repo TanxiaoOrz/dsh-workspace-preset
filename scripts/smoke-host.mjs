@@ -17,7 +17,8 @@
  *   - `ctx.inject(names, cb)` → 直接回调一个假 child
  *   - `child.agentPresets.select()` → 记录调用
  *   - `child.workspaceRegistry.resolveByPath()` → 用固定表模拟
- *   - `child.sessionProjections.stateOf()` → 返回给定投影
+ *   - `child.agents.turnBoundaryOf()` → 返回给定投影（0.3.x 首选路径）
+ *   - `child.sessionProjections.stateOf()` → 旧宿主回退路径，并记录是否被调用
  *
  * ## 依赖
  *
@@ -111,7 +112,7 @@ const WORKSPACES = { 'ws-code': 'D:\\work\\code', 'ws-doc': 'D:\\work\\doc' }
  * @param {object} input.agent agent/created 的 agent
  * @param {string} [input.source]
  * @param {object} [input.host] 假的宿主行为
- * @returns {Promise<{selects: string[], warns: string[], listeners: number, injectNames: string[]}>}
+ * @returns {Promise<{selects: string[], warns: string[], listeners: number, injectNames: string[], boundaryReads: {agents: number, projections: number}}>}
  */
 async function run({ rawConfig, agent, source = 'startup', host = {} }) {
   const config = plugin.Config(rawConfig) // ← 真实解析，不是手造引用
@@ -119,10 +120,17 @@ async function run({ rawConfig, agent, source = 'startup', host = {} }) {
   const selects = []
   const warns = []
   const injectNames = []
+  const boundaryReads = { agents: 0, projections: 0 }
   let listenerCount = 0
   let handler
+  const getService = (name) => {
+    if (name === 'dshHome') return home
+    if (name === 'agents') return host.legacyAgents === true ? undefined : child.agents
+    return undefined
+  }
 
   const child = {
+    get: getService,
     on: (event, fn) => {
       if (event === 'agent/created') {
         listenerCount += 1
@@ -144,14 +152,23 @@ async function run({ rawConfig, agent, source = 'startup', host = {} }) {
         return id === undefined ? undefined : { id, path }
       },
     },
+    agents: {
+      turnBoundaryOf: () => {
+        boundaryReads.agents += 1
+        return host.boundary
+      },
+    },
     sessionProjections: {
-      stateOf: () => host.boundary,
+      stateOf: () => {
+        boundaryReads.projections += 1
+        return host.boundary
+      },
     },
   }
 
   const ctx = {
     logger: () => ({ warn: (m) => warns.push(m), info: () => {} }),
-    get: (name) => (name === 'dshHome' ? home : undefined),
+    get: getService,
     inject: (names, cb) => {
       injectNames.push(...names)
       cb(child)
@@ -160,7 +177,7 @@ async function run({ rawConfig, agent, source = 'startup', host = {} }) {
 
   plugin.apply(ctx, config)
   if (typeof handler === 'function') await handler({ agent, source })
-  return { selects, warns, listeners: listenerCount, injectNames }
+  return { selects, warns, listeners: listenerCount, injectNames, boundaryReads }
 }
 
 /**
@@ -192,6 +209,28 @@ await t('apply 注入三个服务并注册一个 agent/created 监听器', async
   })
   eq(r.injectNames.slice().sort(), ['agentPresets', 'sessionProjections', 'workspaceRegistry'])
   eq(r.listeners, 1)
+})
+
+await t('0.3.x 用 ctx.agents.turnBoundaryOf 读投影，不调用已弃用的 sessionProjections.stateOf', async () => {
+  const r = await run({
+    rawConfig: HIT,
+    agent: makeAgent(),
+    source: 'resume',
+    host: { currentPreset: 'standard', boundary: BLANK },
+  })
+  eq(r.selects, ['creative'])
+  eq(r.boundaryReads, { agents: 1, projections: 0 })
+})
+
+await t('旧宿主没有 agents 服务 → 回退 sessionProjections.stateOf（仍能判空白会话）', async () => {
+  const r = await run({
+    rawConfig: HIT,
+    agent: makeAgent(),
+    source: 'resume',
+    host: { currentPreset: 'standard', boundary: BLANK, legacyAgents: true },
+  })
+  eq(r.selects, ['creative'])
+  eq(r.boundaryReads, { agents: 0, projections: 1 })
 })
 
 // ══════════════════════════════════════════════════════════════

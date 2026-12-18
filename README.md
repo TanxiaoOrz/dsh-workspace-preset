@@ -3,10 +3,10 @@
 > 按工作区指定**新会话**打开时使用的 agent preset。
 > 未配置的工作区回落到宿主的全局默认，行为与未安装本插件时完全一致。
 
-宿主基线：`@deepseek-ai/dsh-web-app 0.2.0-rc.2`（`@deepseek-ai/cordis 4.0.4`）。
+宿主基线：`@deepseek-ai/dsh-web-app 0.3.0-rc.4`。兼容区间与逐点核对记录见 [VERSIONS.md](VERSIONS.md)。
 
-> **状态**：Host 与 Client 两侧均已实现，程序化测试 93 条全绿（纯逻辑 41 / 客户端结构 31 / Host 端到端冒烟 21）。
-> **真机验收尚未进行** —— 真实会话创建、真实 `agentPresets.select`、设置页真实渲染还没在浏览器里跑过。
+> **状态**：Host 与 Client 两侧均已实现，程序化测试 117 条全绿（纯逻辑 41 / 客户端结构 41 / Host 端到端冒烟 35）。
+> **真机**：2026-12-18 在宿主 `0.3.0-rc.4` 上实测——配置了工作区的新会话被成功切到目标 preset（`probe.log` 有 `switched` 记录），设置页「工作区预设」正常渲染并读到了现有映射。
 > 历史设计文档留在 [`docs/`](docs/)，它们记录的是**实现前的取证与方案**，与最终代码有少量偏差（见文末「与设计文档的偏差」）。
 
 ---
@@ -234,7 +234,7 @@ dsh-workspace-preset/
 ```powershell
 node scripts/test-all.mjs        # 三套全跑
 node scripts/resolve-test.mjs    # 纯逻辑：41 条断言，零依赖
-node scripts/client-structure-test.mjs   # 客户端结构：31 条，含迷你 React 渲染
+node scripts/client-structure-test.mjs   # 客户端结构：41 条，含迷你 React 渲染
 ```
 
 第三套（`scripts/smoke-host.mjs`）会真实 `import lib/index.js`（连同
@@ -242,9 +242,10 @@ node scripts/client-structure-test.mjs   # 客户端结构：31 条，含迷你 
 `agent/created` 链路。`test-all.mjs` 在找不到 `schemastery` 时会自动搭一个临时目录
 （junction 到 profile 里的那份）再跑，所以从工作区也能一键全跑。
 
-**当前状态：93 条断言全部通过。** 但注意：
-**这是程序化测试，不是真机验收** —— 真实会话创建、真实 `agentPresets.select`、
-设置页真实渲染都还没在浏览器里跑过（见下面的验收清单）。
+**当前状态：117 条断言全部通过（另有 4 条变异检查）。** 2026-12-18 在宿主 `0.3.0-rc.4`
+上做过真机核对：真实新会话创建后 `agentPresets.select` 成功（见 `$DSH_HOME/workspace-preset/probe.log`
+的 `switched`），设置页真实渲染并读到了现有映射（见 [VERSIONS.md](VERSIONS.md) §3）。
+下面清单里未逐项复跑的部分仍按清单验收。
 
 ### 实机验收清单
 

@@ -1,6 +1,6 @@
 {
   "name": "dsh-workspace-preset",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "按工作区指定新会话的 agent preset；未配置的工作区回落到宿主全局默认",
   "type": "module",
   "main": "lib/index.js",
@@ -32,9 +32,9 @@
     "test:client": "node scripts/client-structure-test.mjs"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-agent-preset-registry": ">=0.2.0-rc.2 <0.3.0",
-    "@deepseek-ai/dsh-session": ">=0.2.0-rc.2 <0.3.0",
-    "@deepseek-ai/dsh-workspace": ">=0.2.0-rc.2 <0.3.0",
+    "@deepseek-ai/dsh-agent-preset-registry": ">=0.2.0-rc.2 <0.4.0",
+    "@deepseek-ai/dsh-session": ">=0.2.0-rc.2 <0.4.0",
+    "@deepseek-ai/dsh-workspace": ">=0.2.0-rc.2 <0.4.0",
     "@deepseek-ai/schemastery": "*"
   },
   "peerDependenciesMeta": {
